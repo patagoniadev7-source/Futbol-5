@@ -1,5 +1,11 @@
-node_modules
-dist
-dist-single
+node_modules/
+dist/
+.env*
+!.env.example
+coverage/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+dist-single/
 *.log
 .DS_Store
