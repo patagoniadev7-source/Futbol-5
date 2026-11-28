@@ -27,6 +27,8 @@ Se basa en el documento de requisitos v0.1 (borrador).
 - Re-confirmar solicitudes liberadas por plazo (pago tardío, propuesta RF-35).
 - Agenda diaria con carga de reservas manuales y bajas.
 - Avisos de cancelaciones para devolver o reprogramar.
+- Bloqueo de teléfonos que abusan (RF-36): desde una solicitud o desde Ajustes, con motivo,
+  desbloqueo y registro de auditoría.
 - Configuración: duración y desfase de turnos, horarios por día, feriados y cierres, precio, seña,
   ventana de cancelación, plazos; datos bancarios con contraseña y registro de auditoría.
 
@@ -37,6 +39,7 @@ Se basa en el documento de requisitos v0.1 (borrador).
 | La solicitud pendiente ocupa el horario y se libera a los 60 min sin confirmar | D14, D20, RF-40 |
 | Último momento: sin seña y se auto-confirma al empezar | D46, D61, RF-41 |
 | Máximo 2 solicitudes pendientes por dispositivo | D23 |
+| Un teléfono bloqueado no puede solicitar turnos ni horas fijas; sus reservas existentes no cambian | RF-36 (propuesta) |
 | Cada reserva conserva precio, seña y ventana vigentes al crearse | D26 |
 | Hora fija: Regla A, fechas ocupadas se omiten, cada fecha vence 2 h antes | D50, D37, D44 |
 | Hora oficial de Argentina (UTC-3) para todas las reglas | RNF-09 |
