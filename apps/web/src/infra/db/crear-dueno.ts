@@ -9,6 +9,7 @@ import { establecerDueno } from '../../modulos/dueno/servicio';
 import { canchaPrincipal, crearCancha } from '../../modulos/canchas/repositorio';
 import { esquema } from './esquema';
 import type { Deps } from './tipos';
+import { urlDesdeEntorno } from './url-desde-entorno';
 
 const usuario = process.argv[2];
 if (!usuario) {
@@ -19,7 +20,7 @@ const rl = createInterface({ input: process.stdin, output: process.stdout });
 const contrasena = await rl.question('Nueva contraseña (mínimo 10 caracteres): ');
 rl.close();
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: urlDesdeEntorno() });
 const deps: Deps = { db: drizzle(pool, { schema: esquema }), ahora: () => Date.now(), azar: azarSeguro };
 try {
   if (!(await canchaPrincipal(deps.db))) {

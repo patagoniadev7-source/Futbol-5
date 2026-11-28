@@ -1,8 +1,9 @@
 // Uso: DATABASE_URL=... npm run db:migrar
 import { Client } from 'pg';
 import { migrar } from './migraciones';
+import { urlDesdeEntorno } from './url-desde-entorno';
 
-const client = new Client({ connectionString: process.env.DATABASE_URL });
+const client = new Client({ connectionString: urlDesdeEntorno() });
 await client.connect();
 try {
   await migrar(
