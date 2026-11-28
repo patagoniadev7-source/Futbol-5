@@ -174,3 +174,8 @@ export async function guardarAviso(db: Db, id: string, aviso: Reserva['aviso']):
 export async function historial(db: Db, reservaId: string) {
   return db.select().from(eventosReserva).where(eq(eventosReserva.reservaId, reservaId)).orderBy(asc(eventosReserva.en));
 }
+
+export async function deSerie(db: Db, serieId: string): Promise<Reserva[]> {
+  const filas = await db.select().from(reservas).where(eq(reservas.serieId, serieId)).orderBy(asc(reservas.fecha));
+  return filas.map(aDominio);
+}

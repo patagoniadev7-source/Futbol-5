@@ -10,7 +10,7 @@ Requisitos: `requisitos-cancha-futbol.md` (carpeta del proyecto).
 packages/dominio   Reglas de negocio puras (TypeScript, sin dependencias). Ver su README.
 apps/preview       Prototipo navegable de validación (datos en el navegador). Solo referencia.
 apps/web           Aplicación Next.js (App Router): páginas, acciones del servidor y acceso a datos.
-  src/modulos/     Un módulo por área: reservas, canchas, dueno, clientes, auditoria, whatsapp.
+  src/modulos/     Un módulo por área: reservas, hora-fija, canchas, dueno, clientes, auditoria, whatsapp.
                    Cada uno con repositorio (datos), servicio (casos de uso), acciones (web) y componentes.
   src/infra/       Base de datos, seguridad, cookies y utilidades web compartidas.
   src/app/         Rutas: (publico) para clientes, admin para el dueño.

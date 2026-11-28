@@ -14,6 +14,7 @@ Por eso se prueba de forma exhaustiva y rápida, y la aplicación puede cambiar 
 | `reservas/plazos` | Motor de plazos, idempotente | RF-40..RF-42, RNF-10 |
 | `reservas/cancelacion` | Ventana de cancelación y avisos | RF-10, RF-11, D12 |
 | `hora-fija/periodo` | Períodos, renovación, omisión de fechas | D37, D38, D44, D50 |
+| `hora-fija/serie` | Solicitud, renovación y reservas semanales de la serie | RF-12, RF-13, RF-34 |
 | `clientes` | Teléfonos y bloqueo | RF-36 |
 
 La garantía final contra la doble reserva (RNF-01) la da la base de datos; el dominio valida

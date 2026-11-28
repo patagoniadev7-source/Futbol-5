@@ -25,6 +25,8 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
           <nav className="nav" aria-label="Panel">
             <Link href="/admin">Solicitudes</Link>
             <Link href="/admin/agenda">Agenda</Link>
+            <Link href="/admin/horas-fijas">Horas fijas</Link>
+            <Link href="/admin/bloqueos">Bloqueos</Link>
             <Link href="/admin/configuracion">Configuración</Link>
             <Link href="/admin/actividad">Actividad</Link>
             <form action={salirAccion}>

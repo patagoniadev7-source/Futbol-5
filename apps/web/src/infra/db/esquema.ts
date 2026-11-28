@@ -95,7 +95,29 @@ export const intentosIngreso = pgTable('intentos_ingreso', {
   en: ts('en').notNull(),
 });
 
+export interface FechaOmitida {
+  fecha: string;
+  motivo: 'ocupada' | 'cerrada' | 'pasada';
+}
+
+export const seriesHoraFija = pgTable('series_hora_fija', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  codigo: text('codigo').notNull(),
+  canchaId: uuid('cancha_id').notNull(),
+  diaSemana: integer('dia_semana').notNull(),
+  inicio: integer('inicio').notNull(),
+  duracionMin: integer('duracion_min').notNull(),
+  nombre: text('nombre').notNull(),
+  telefono: text('telefono').notNull(),
+  fechas: date('fechas', { mode: 'string' }).array().notNull(),
+  omitidas: jsonb('omitidas').$type<FechaOmitida[]>().notNull(),
+  estado: text('estado', { enum: ['solicitada', 'aprobada', 'rechazada'] }).notNull(),
+  serieAnteriorId: uuid('serie_anterior_id'),
+  creadaEn: ts('creada_en').notNull(),
+});
+
 export const esquema = {
+  seriesHoraFija,
   canchas,
   datosBancarios,
   reservas,
