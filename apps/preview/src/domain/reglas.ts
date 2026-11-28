@@ -7,6 +7,7 @@ import type {
   Minutos,
   Reserva,
   SerieHoraFija,
+  TelefonoBloqueado,
   TipoMonto,
 } from './types';
 import { aHoraAR, diaSemana, fechaCorta, hhmm, instanteAR, mismoDiaMesSiguiente, sumarDias } from './tiempo';
@@ -97,6 +98,19 @@ export function normalizarTelefono(t: string): string {
   return t.replace(/\D/g, '');
 }
 
+/**
+ * Clave para comparar teléfonos: los últimos 10 dígitos (número nacional argentino sin 0 ni 15),
+ * así "2804 111111" y "+54 9 2804 111111" se reconocen como el mismo número.
+ */
+export function claveTelefono(t: string): string {
+  const d = normalizarTelefono(t);
+  return d.length > 10 ? d.slice(-10) : d;
+}
+
+export function mismoTelefono(a: string, b: string): boolean {
+  return !!a && !!b && claveTelefono(a) === claveTelefono(b);
+}
+
 function conHistorial(r: Reserva, en: number, texto: string): Reserva {
   return { ...r, historial: [...r.historial, { en, texto }] };
 }
@@ -149,8 +163,7 @@ export function solicitarTurno(estado: Estado, d: DatosSolicitud, ahora: number)
   const tel = normalizarTelefono(d.telefono);
   if (d.nombre.trim().length < 2) throw new ErrorRegla('Ingrese su nombre.');
   if (tel.length < 8) throw new ErrorRegla('Ingrese un teléfono válido, con código de área.');
-  if (estado.telefonosBloqueados.includes(tel))
-    throw new ErrorRegla('No es posible reservar con este teléfono. Comuníquese con la cancha.');
+  validarNoBloqueado(estado, tel);
   if (!fechasReservables(config, ahora).includes(d.fecha))
     throw new ErrorRegla('Solo se puede reservar hasta un mes hacia adelante.');
   validarTurnoLibre(estado, d.fecha, d.inicio, config.duracionMin, ahora);
@@ -354,6 +367,7 @@ export function solicitarHoraFija(
   const tel = normalizarTelefono(d.telefono);
   if (d.nombre.trim().length < 2) throw new ErrorRegla('Ingrese su nombre.');
   if (tel.length < 8) throw new ErrorRegla('Ingrese un teléfono válido, con código de área.');
+  validarNoBloqueado(estado, tel);
   const h = estado.config.horarios[d.diaSemana];
   if (!h.abierto) throw new ErrorRegla('La cancha no abre ese día de la semana.');
   const fechas = fechasDeSerie(primeraFecha(d.diaSemana, d.inicio, ahora));
@@ -423,6 +437,53 @@ export function rechazarHoraFija(estado: Estado, serieId: string, ahora: number)
     { ...estado, series: estado.series.map((x) => (x.id === s.id ? { ...x, estado: 'rechazada' } : x)) },
     ahora,
     `Rechazó la hora fija de ${s.nombre}`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bloqueo de teléfonos (RF-36, riesgos R2 y R8)
+
+export function telefonoBloqueado(estado: Estado, telefono: string): TelefonoBloqueado | undefined {
+  return estado.telefonosBloqueados.find((b) => mismoTelefono(b.telefono, telefono));
+}
+
+/** El mensaje no revela el bloqueo para no invitar a evadirlo con otro número. */
+function validarNoBloqueado(estado: Estado, telefono: string) {
+  if (telefonoBloqueado(estado, telefono))
+    throw new ErrorRegla('No es posible reservar con este teléfono. Comuníquese con la cancha.');
+}
+
+/**
+ * Impide nuevas solicitudes (turnos y horas fijas) desde ese teléfono. No toca las reservas
+ * existentes: el dueño decide si rechaza o da de baja cada una. El dueño sí puede seguir
+ * cargando reservas manuales a ese número, y el cliente puede cancelar las suyas.
+ */
+export function bloquearTelefono(estado: Estado, d: { telefono: string; motivo: string }, ahora: number): Estado {
+  const tel = normalizarTelefono(d.telefono);
+  if (tel.length < 8) throw new ErrorRegla('Ingrese un teléfono válido, con código de área.');
+  if (telefonoBloqueado(estado, tel)) throw new ErrorRegla('Ese teléfono ya está bloqueado.');
+  const motivo = d.motivo.trim() || 'Sin motivo indicado';
+  return auditar(
+    { ...estado, telefonosBloqueados: [{ telefono: tel, motivo, en: ahora }, ...estado.telefonosBloqueados] },
+    ahora,
+    `Bloqueó el teléfono ${tel} (${motivo})`,
+  );
+}
+
+export function desbloquearTelefono(estado: Estado, telefono: string, ahora: number): Estado {
+  const b = telefonoBloqueado(estado, telefono);
+  if (!b) throw new ErrorRegla('Ese teléfono no está bloqueado.');
+  return auditar(
+    { ...estado, telefonosBloqueados: estado.telefonosBloqueados.filter((x) => x !== b) },
+    ahora,
+    `Desbloqueó el teléfono ${b.telefono}`,
+  );
+}
+
+/** Reservas activas (pendientes o confirmadas a futuro) de un teléfono, para que el dueño las revise. */
+export function reservasActivasDe(estado: Estado, telefono: string): Reserva[] {
+  return estado.reservas.filter(
+    (r) => (r.estado === 'pendiente' || r.estado === 'confirmada') && mismoTelefono(r.telefono, telefono),
   );
 }
 

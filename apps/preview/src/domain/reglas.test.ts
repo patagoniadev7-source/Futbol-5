@@ -2,14 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   aplicarPlazos,
   aprobarHoraFija,
+  bloquearTelefono,
   cancelarPorCliente,
   confirmar,
   crearManual,
+  desbloquearTelefono,
   ErrorRegla,
   fechasDeSerie,
   reconfirmarLiberada,
+  reservasActivasDe,
   solicitarHoraFija,
   solicitarTurno,
+  telefonoBloqueado,
   turnosDelDia,
 } from './reglas';
 import { configPorDefecto } from './semilla';
@@ -22,7 +26,7 @@ const H = 60 * MIN;
 const AHORA = instanteAR('2026-11-11', 10 * 60);
 
 function vacio(): Estado {
-  return { version: 1, config: configPorDefecto(), reservas: [], series: [], auditoria: [], telefonosBloqueados: [] };
+  return { version: 2, config: configPorDefecto(), reservas: [], series: [], auditoria: [], telefonosBloqueados: [] };
 }
 
 const pedido = (over = {}) => ({
@@ -136,5 +140,43 @@ describe('hora fija', () => {
     expect(deSerie).toHaveLength(serie.fechas.length - 1);
     // Cada fecha vence 2 h antes del turno (D44).
     expect(deSerie[0].venceEn).toBe(instanteAR('2026-11-12', 18 * 60));
+  });
+});
+
+describe('bloqueo de teléfonos (RF-36)', () => {
+  it('un teléfono bloqueado no puede solicitar turnos, aunque lo escriba con otro formato', () => {
+    const e = bloquearTelefono(vacio(), { telefono: '2804 111111', motivo: 'No se presentó' }, AHORA);
+    expect(() => solicitarTurno(e, pedido({ telefono: '+54 9 280 411-1111' }), AHORA)).toThrow(/No es posible reservar/);
+    expect(() => solicitarTurno(e, pedido({ telefono: '2804222222' }), AHORA)).not.toThrow();
+  });
+
+  it('tampoco puede solicitar horas fijas', () => {
+    const e = bloquearTelefono(vacio(), { telefono: '2804555555', motivo: '' }, AHORA);
+    expect(() =>
+      solicitarHoraFija(e, { diaSemana: 4, inicio: 20 * 60, nombre: 'Equipo', telefono: '2804555555' }, AHORA),
+    ).toThrow(ErrorRegla);
+  });
+
+  it('no toca las reservas existentes, el dueño puede cargarle manuales y el cliente cancelar', () => {
+    const { estado, reserva } = solicitarTurno(vacio(), pedido(), AHORA);
+    const e = bloquearTelefono(estado, { telefono: reserva.telefono, motivo: 'Bromas' }, AHORA);
+    expect(e.reservas[0].estado).toBe('pendiente');
+    expect(reservasActivasDe(e, '2804111111')).toHaveLength(1);
+    expect(() => crearManual(e, { fecha: '2026-11-13', inicio: 20 * 60, nombre: 'Ana', telefono: '2804111111' }, AHORA)).not.toThrow();
+    const c = cancelarPorCliente(e, reserva.id, AHORA);
+    expect(c.reservas[0].estado).toMatch(/^cancelada/);
+  });
+
+  it('registra motivo y auditoría, rechaza duplicados y permite desbloquear', () => {
+    let e = bloquearTelefono(vacio(), { telefono: '2804111111', motivo: '  ' }, AHORA);
+    expect(telefonoBloqueado(e, '2804111111')).toEqual({ telefono: '2804111111', motivo: 'Sin motivo indicado', en: AHORA });
+    expect(e.auditoria[0].accion).toMatch(/Bloqueó el teléfono 2804111111/);
+    expect(() => bloquearTelefono(e, { telefono: '5492804111111', motivo: 'x' }, AHORA)).toThrow(/ya está bloqueado/);
+    expect(() => bloquearTelefono(e, { telefono: '123', motivo: 'x' }, AHORA)).toThrow(/teléfono válido/);
+    e = desbloquearTelefono(e, '549 2804 111111', AHORA);
+    expect(e.telefonosBloqueados).toHaveLength(0);
+    expect(e.auditoria[0].accion).toMatch(/Desbloqueó/);
+    expect(() => solicitarTurno(e, pedido(), AHORA)).not.toThrow();
+    expect(() => desbloquearTelefono(e, '2804111111', AHORA)).toThrow(/no está bloqueado/);
   });
 });

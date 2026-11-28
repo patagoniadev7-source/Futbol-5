@@ -5,16 +5,20 @@ import {
   actualizarBanco,
   actualizarConfig,
   aprobarHoraFija,
+  bloquearTelefono,
   cancelarPorDueno,
   confirmar,
   CONTRASENA_DEMO,
   crearManual,
+  desbloquearTelefono,
   diaCerrado,
   fechasReservables,
   rechazar,
   rechazarHoraFija,
   reconfirmarLiberada,
+  reservasActivasDe,
   resolverAviso,
+  telefonoBloqueado,
   turnosDelDia,
 } from '../domain/reglas';
 import { aHoraAR, diaSemana, duracionTexto, fechaCorta, fechaLarga, hhmm, nombreDia, nombreDiaCorto } from '../domain/tiempo';
@@ -78,6 +82,9 @@ function Login({ onOk }: { onOk: () => void }) {
 function TarjetaReserva({ app, r, compacta }: { app: App; r: Reserva; compacta?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [baja, setBaja] = useState(false);
+  const [bloqueando, setBloqueando] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const bloqueado = !!r.telefono && !!telefonoBloqueado(app.estado, r.telefono);
   const restante = r.venceEn ? r.venceEn - app.ahora : 0;
   const urgente = r.estado === 'pendiente' && restante < 15 * 60_000;
   const hacer = (f: Parameters<App['hacer']>[0]) => setError(app.hacer(f));
@@ -93,6 +100,7 @@ function TarjetaReserva({ app, r, compacta }: { app: App; r: Reserva; compacta?:
           {r.serieId && <span className="etiqueta">Hora fija</span>}
           {r.ultimoMomento && <span className="etiqueta">Último momento</span>}
           {r.origen === 'dueno' && <span className="etiqueta">Manual</span>}
+          {bloqueado && <span className="etiqueta etiqueta-bloqueado">Teléfono bloqueado</span>}
           <div className="tenue">{fechaLarga(r.fecha)} · {hhmm(r.inicio)}</div>
         </div>
         <Chip estado={r.estado} />
@@ -132,7 +140,25 @@ function TarjetaReserva({ app, r, compacta }: { app: App; r: Reserva; compacta?:
         {r.telefono && !baja && (r.estado === 'pendiente' || r.estado === 'confirmada') && (
           <a className="boton boton-whatsapp" href={enlaceWhatsApp(r.telefono, msg)} target="_blank" rel="noreferrer">WhatsApp</a>
         )}
+        {!compacta && r.telefono && r.origen === 'cliente' && !bloqueado && !baja && !bloqueando && (
+          <button className="boton boton-peligro-suave" onClick={() => { setBloqueando(true); setError(null); }}>Bloquear teléfono</button>
+        )}
       </div>
+      {bloqueando && (
+        <form className="bloqueo" onSubmit={(e) => {
+          e.preventDefault();
+          const err = app.hacer((est, a) => bloquearTelefono(est, { telefono: r.telefono, motivo }, a));
+          setError(err);
+          if (!err) { setBloqueando(false); setMotivo(''); }
+        }}>
+          <p className="nota">El {r.telefono} no podrá enviar nuevas solicitudes. Esta solicitud no cambia: confírmela o recházela usted.</p>
+          <input placeholder="Motivo (opcional), p. ej. no se presentó" value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus />
+          <div className="acciones">
+            <button className="boton boton-peligro" type="submit">Sí, bloquear</button>
+            <button className="boton" type="button" onClick={() => setBloqueando(false)}>No</button>
+          </div>
+        </form>
+      )}
       <MsgError msg={error} />
     </Tarjeta>
   );
@@ -385,6 +411,8 @@ function Ajustes({ app, onSalir }: { app: App; onSalir: () => void }) {
         <button className="boton" onClick={() => { const err = app.hacer((e, a) => actualizarBanco(e, banco, clave, a)); setErrBanco(err); if (!err) setClave(''); }}>Actualizar datos bancarios</button>
       </Tarjeta>
 
+      <TelefonosBloqueados app={app} />
+
       <Tarjeta>
         <div className="tarjeta-titulo">Registro de auditoría</div>
         {!auditoria.length && <p className="tenue">Sin movimientos todavía.</p>}
@@ -398,6 +426,45 @@ function Ajustes({ app, onSalir }: { app: App; onSalir: () => void }) {
       </Tarjeta>
       <button className="boton" onClick={onSalir}>Cerrar sesión</button>
     </>
+  );
+}
+
+/** RF-36: lista de teléfonos bloqueados, con alta manual y desbloqueo. */
+function TelefonosBloqueados({ app }: { app: App }) {
+  const lista = app.estado.telefonosBloqueados;
+  const [telefono, setTelefono] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Tarjeta>
+      <div className="tarjeta-titulo">Teléfonos bloqueados</div>
+      <p className="nota">Un teléfono bloqueado no puede solicitar turnos ni horas fijas. Las reservas que ya tenga no cambian, y usted puede seguir cargándole reservas manuales.</p>
+      {!lista.length && <p className="tenue">No hay teléfonos bloqueados.</p>}
+      {lista.map((b) => {
+        const activas = reservasActivasDe(app.estado, b.telefono).length;
+        return (
+          <div key={b.telefono} className="fila">
+            <span>
+              <strong>{b.telefono}</strong> · {b.motivo}
+              {b.en > 0 && <span className="tenue"> · desde {new Date(b.en).toLocaleDateString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}</span>}
+              {activas > 0 && <span className="tenue"> · {activas} reserva{activas > 1 ? 's' : ''} activa{activas > 1 ? 's' : ''}</span>}
+            </span>
+            <button className="enlace" onClick={() => setError(app.hacer((e, a) => desbloquearTelefono(e, b.telefono, a)))}>Desbloquear</button>
+          </div>
+        );
+      })}
+      <form className="bloqueo-alta" onSubmit={(e) => {
+        e.preventDefault();
+        const err = app.hacer((est, a) => bloquearTelefono(est, { telefono, motivo }, a));
+        setError(err);
+        if (!err) { setTelefono(''); setMotivo(''); }
+      }}>
+        <input placeholder="Teléfono" value={telefono} onChange={(e) => setTelefono(e.target.value)} inputMode="tel" />
+        <input placeholder="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+        <button className="boton" type="submit" disabled={!telefono.trim()}>Bloquear</button>
+      </form>
+      <MsgError msg={error} />
+    </Tarjeta>
   );
 }
 
