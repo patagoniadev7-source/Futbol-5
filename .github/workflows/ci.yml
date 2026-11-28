@@ -16,5 +16,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      # Las pruebas de la app usan PostgreSQL real en memoria (PGlite), sin servicios externos.
       - run: npm test
-      - run: npm run build
+      - run: npm run build --workspace @futbol5/web
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          NEXT_TELEMETRY_DISABLED: 1
