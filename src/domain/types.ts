@@ -107,11 +107,18 @@ export interface EntradaAuditoria {
   accion: string;
 }
 
+/** RF-36: teléfono que el dueño bloqueó por abuso (bots, bromas, ausencias reiteradas). */
+export interface TelefonoBloqueado {
+  telefono: string; // solo dígitos, tal como lo cargó el dueño o el cliente
+  motivo: string;
+  en: number; // epoch ms
+}
+
 export interface Estado {
   version: number;
   config: Config;
   reservas: Reserva[];
   series: SerieHoraFija[];
   auditoria: EntradaAuditoria[];
-  telefonosBloqueados: string[];
+  telefonosBloqueados: TelefonoBloqueado[];
 }

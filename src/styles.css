@@ -177,3 +177,9 @@ input:disabled { background: #f3f5f4; color: #9aa39e; }
 .vista { height: 100%; }
 .vista[hidden] { display: none; }
 .reloj-botones button.peligro { background: #b3261e; border-color: #b3261e; }
+.etiqueta-bloqueado { color: var(--rojo); background: var(--rojo-claro); }
+.bloqueo { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.bloqueo .nota { margin: 0; }
+.bloqueo-alta { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 10px; }
+.bloqueo-alta input { min-width: 0; }
+@media (max-width: 360px) { .bloqueo-alta { grid-template-columns: 1fr; } }

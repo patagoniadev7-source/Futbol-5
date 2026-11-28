@@ -2,7 +2,7 @@ import type { Config, Estado, Reserva } from './types';
 import { CANCHA_ID, generarCodigo } from './reglas';
 import { aHoraAR, instanteAR, sumarDias } from './tiempo';
 
-export const VERSION_ESTADO = 1;
+export const VERSION_ESTADO = 2; // v2: telefonosBloqueados con motivo y fecha (RF-36)
 
 /** Valores por defecto. Precio, seña y ventana de cancelación son EJEMPLOS (punto abierto A3). */
 export function configPorDefecto(): Config {
