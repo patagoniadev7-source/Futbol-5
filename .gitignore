@@ -6,3 +6,6 @@ coverage/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+dist-single/
+*.log
+.DS_Store
