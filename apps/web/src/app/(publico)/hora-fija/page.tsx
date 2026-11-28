@@ -32,7 +32,7 @@ export default async function HoraFija() {
         </p>
       </section>
       <section className="tarjeta">
-        <FormHoraFija horarios={horarios} />
+        <FormHoraFija horarios={horarios} captcha={process.env.TURNSTILE_SITE_KEY} />
       </section>
     </div>
   );

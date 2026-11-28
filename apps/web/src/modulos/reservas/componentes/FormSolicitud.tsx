@@ -1,6 +1,7 @@
 'use client';
 import { useActionState, useState } from 'react';
 import { BotonEnviar } from '@/ui/BotonEnviar';
+import { Captcha } from '@/ui/Captcha';
 import { Formulario } from '@/ui/Formulario';
 import { Mensaje } from '@/ui/Mensaje';
 import { pesos } from '@/ui/formato';
@@ -12,10 +13,12 @@ interface Props {
   precio: number;
   sena: number;
   ultimoMomento: boolean;
+  /** Clave pública de Turnstile; sin ella no se muestra el CAPTCHA. */
+  captcha?: string | undefined;
 }
 
 /** RF-03, RF-05, RF-09 */
-export function FormSolicitud({ fecha, inicio, precio, sena, ultimoMomento }: Props) {
+export function FormSolicitud({ fecha, inicio, precio, sena, ultimoMomento, captcha }: Props) {
   const [resultado, accion] = useActionState(solicitarTurnoAccion, null);
   const [medio, setMedio] = useState<'transferencia' | 'efectivo'>('transferencia');
   return (
@@ -63,6 +66,7 @@ export function FormSolicitud({ fecha, inicio, precio, sena, ultimoMomento }: Pr
           )}
         </>
       )}
+      {captcha && <Captcha sitekey={captcha} reinicio={resultado} />}
       <BotonEnviar className="boton ancho">Solicitar turno</BotonEnviar>
     </Formulario>
   );

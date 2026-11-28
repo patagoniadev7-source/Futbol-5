@@ -2,7 +2,8 @@
 import { esFechaValida, type Reserva } from '@futbol5/dominio';
 import { redirect } from 'next/navigation';
 import { deps } from '@/infra/contexto';
-import { dispositivoId } from '@/infra/web/cookies';
+import { CAMPO_CAPTCHA, verificarCaptchaDelEntorno } from '@/infra/seguridad/captcha';
+import { dispositivoId, ipCliente } from '@/infra/web/cookies';
 import { ejecutar, entero, texto, type ResultadoAccion } from '@/infra/web/acciones';
 import * as servicio from './servicio';
 
@@ -10,6 +11,7 @@ export async function solicitarTurnoAccion(_previo: unknown, f: FormData): Promi
   const fecha = texto(f, 'fecha');
   const resultado = await ejecutar(async () => {
     if (!esFechaValida(fecha)) throw new Error('Fecha inválida');
+    await verificarCaptchaDelEntorno(texto(f, CAMPO_CAPTCHA), await ipCliente());
     const medio = texto(f, 'medio') === 'efectivo' ? 'efectivo' : 'transferencia';
     const monto = texto(f, 'monto') === 'total' ? 'total' : 'sena';
     return servicio.solicitarTurno(deps, {

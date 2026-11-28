@@ -55,4 +55,6 @@ npm run typecheck
 
 1. Crear la base (Neon o Supabase) y ejecutar `npm run db:migrar` y `npm run db:dueno` contra ella.
 2. Importar el repositorio en Vercel con raíz `apps/web` y definir `DATABASE_URL` y `CRON_SECRET`.
+   Para el CAPTCHA, crear un widget gratuito de Cloudflare Turnstile y definir `TURNSTILE_SITE_KEY`
+   y `TURNSTILE_SECRET_KEY` (sin ellas rige solo el límite de pendientes por dispositivo).
 3. `vercel.json` programa la consolidación de plazos. No es crítica para la disponibilidad (ver arriba).

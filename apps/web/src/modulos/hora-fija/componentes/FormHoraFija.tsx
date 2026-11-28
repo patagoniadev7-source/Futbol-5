@@ -3,6 +3,7 @@ import { hhmm, nombreDia } from '@futbol5/dominio';
 import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { BotonEnviar } from '@/ui/BotonEnviar';
+import { Captcha } from '@/ui/Captcha';
 import { Formulario } from '@/ui/Formulario';
 import { Mensaje } from '@/ui/Mensaje';
 import { solicitarHoraFijaAccion } from '../acciones-cliente';
@@ -10,7 +11,7 @@ import { solicitarHoraFijaAccion } from '../acciones-cliente';
 const ORDEN = [1, 2, 3, 4, 5, 6, 0];
 
 /** RF-12. `horarios` indica los inicios posibles por día de la semana (0 = domingo). */
-export function FormHoraFija({ horarios }: { horarios: Record<number, number[]> }) {
+export function FormHoraFija({ horarios, captcha }: { horarios: Record<number, number[]>; captcha?: string | undefined }) {
   const [resultado, accion] = useActionState(solicitarHoraFijaAccion, null);
   const dias = ORDEN.filter((d) => horarios[d]?.length);
   const [dia, setDia] = useState(dias[0] ?? 1);
@@ -68,6 +69,7 @@ export function FormHoraFija({ horarios }: { horarios: Record<number, number[]> 
           <input id="hf-telefono" name="telefono" type="tel" required inputMode="tel" autoComplete="tel" />
         </div>
       </div>
+      {captcha && <Captcha sitekey={captcha} reinicio={resultado} />}
       <BotonEnviar className="boton ancho">Solicitar hora fija</BotonEnviar>
     </Formulario>
   );

@@ -1,7 +1,9 @@
 'use server';
 import { fechaCorta, hhmm, nombreDia, type EstadoReserva } from '@futbol5/dominio';
 import { deps } from '@/infra/contexto';
+import { CAMPO_CAPTCHA, verificarCaptchaDelEntorno } from '@/infra/seguridad/captcha';
 import { ejecutar, entero, texto, type ResultadoAccion } from '@/infra/web/acciones';
+import { ipCliente } from '@/infra/web/cookies';
 import * as servicio from './servicio';
 
 export interface SerieCreada {
@@ -20,16 +22,17 @@ const resumen = (s: Awaited<ReturnType<typeof servicio.solicitar>>): SerieCreada
 
 /** RF-12 */
 export async function solicitarHoraFijaAccion(_previo: unknown, f: FormData): Promise<ResultadoAccion<SerieCreada>> {
-  return ejecutar(async () =>
-    resumen(
+  return ejecutar(async () => {
+    await verificarCaptchaDelEntorno(texto(f, CAMPO_CAPTCHA), await ipCliente());
+    return resumen(
       await servicio.solicitar(deps, {
         diaSemana: entero(f, 'diaSemana'),
         inicio: entero(f, 'inicio'),
         nombre: texto(f, 'nombre').slice(0, 80),
         telefono: texto(f, 'telefono').slice(0, 30),
       }),
-    ),
-  );
+    );
+  });
 }
 
 export interface VistaSerie {

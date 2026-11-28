@@ -35,7 +35,7 @@ export default async function Reservar({ searchParams }: { searchParams: Promise
       <p className="suave">
         Al enviar la solicitud el horario queda reservado a su nombre hasta que la cancha la confirme.
       </p>
-      <FormSolicitud fecha={fecha} inicio={turno.inicio} precio={cancha.config.precio} sena={cancha.config.sena} ultimoMomento={ultimo} />
+      <FormSolicitud fecha={fecha} inicio={turno.inicio} precio={cancha.config.precio} sena={cancha.config.sena} ultimoMomento={ultimo} captcha={process.env.TURNSTILE_SITE_KEY} />
     </div>
   );
 }
