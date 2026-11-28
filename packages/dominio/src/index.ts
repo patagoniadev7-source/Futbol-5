@@ -14,3 +14,4 @@ export * from './reservas/solicitud';
 export * from './reservas/plazos';
 export * from './reservas/cancelacion';
 export * from './hora-fija/periodo';
+export * from './hora-fija/serie';

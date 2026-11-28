@@ -13,7 +13,8 @@ export default async function LayoutPublico({ children }: { children: React.Reac
           </Link>
           <nav className="nav" aria-label="Principal">
             <Link href="/">Reservar</Link>
-            <Link href="/cancelar">Cancelar reserva</Link>
+            <Link href="/hora-fija">Hora fija</Link>
+            <Link href="/cancelar">Cancelar</Link>
           </nav>
         </div>
       </header>

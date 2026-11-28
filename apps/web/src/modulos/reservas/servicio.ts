@@ -35,7 +35,7 @@ export interface Turno {
   reserva?: Reserva;
 }
 
-async function cancha(db: Db): Promise<Cancha> {
+export async function canchaActual(db: Db): Promise<Cancha> {
   const c = await canchaPrincipal(db);
   if (!c) throw new Error('La cancha no está configurada. Ejecute la configuración inicial.');
   return c;
@@ -44,7 +44,7 @@ async function cancha(db: Db): Promise<Cancha> {
 /** RF-01, RF-32: grilla del día con su ocupación, calculada con el estado efectivo actual. */
 export async function turnosDelDia(deps: Deps, fecha: Fecha): Promise<{ cancha: Cancha; turnos: Turno[] }> {
   const ahora = deps.ahora();
-  const c = await cancha(deps.db);
+  const c = await canchaActual(deps.db);
   const ocupan = await repo.delDia(deps.db, c.id, fecha, ahora);
   const turnos = franjasDelDia(c.config, fecha).map((f): Turno => {
     const r = ocupan.find((o) => o.inicio < f.inicio + f.duracionMin && f.inicio < o.inicio + o.duracionMin);
@@ -58,7 +58,7 @@ export async function turnosDelDia(deps: Deps, fecha: Fecha): Promise<{ cancha: 
  * Inserta con reintento ante colisión de código, y traduce la violación de la restricción
  * de exclusión en un mensaje para el usuario (RNF-01).
  */
-async function insertarSegura(
+export async function insertarSegura(
   tx: Db,
   armar: (codigo: string) => NuevaReserva,
   azar: () => number,
@@ -82,14 +82,13 @@ async function insertarSegura(
 export async function solicitarTurno(deps: Deps, d: Omit<DatosSolicitud, 'canchaId'>): Promise<Reserva> {
   const ahora = deps.ahora();
   return deps.db.transaction(async (tx) => {
-    const c = await cancha(tx);
+    const c = await canchaActual(tx);
     await repo.bloquearCancha(tx, c.id);
     await repo.consolidarPlazos(tx, ahora, c.id);
-    const [ocupadas, pendientes, bloqueado] = await Promise.all([
-      repo.delDia(tx, c.id, d.fecha, ahora),
-      repo.pendientesDelDispositivo(tx, d.dispositivoId, ahora),
-      estaBloqueado(tx, d.telefono),
-    ]);
+    // Secuencial: una transacción usa una sola conexión y no admite consultas en paralelo.
+    const ocupadas = await repo.delDia(tx, c.id, d.fecha, ahora);
+    const pendientes = await repo.pendientesDelDispositivo(tx, d.dispositivoId, ahora);
+    const bloqueado = await estaBloqueado(tx, d.telefono);
     const datos = { ...d, canchaId: c.id };
     const contexto = { ahora, config: c.config, ocupadas: repo.comoFranjas(ocupadas), pendientesDelDispositivo: pendientes, telefonoBloqueado: bloqueado };
     return insertarSegura(
@@ -105,7 +104,7 @@ export async function solicitarTurno(deps: Deps, d: Omit<DatosSolicitud, 'cancha
 export async function crearManual(deps: Deps, d: Omit<DatosManual, 'canchaId'>): Promise<Reserva> {
   const ahora = deps.ahora();
   return deps.db.transaction(async (tx) => {
-    const c = await cancha(tx);
+    const c = await canchaActual(tx);
     await repo.bloquearCancha(tx, c.id);
     await repo.consolidarPlazos(tx, ahora, c.id);
     const ocupadas = repo.comoFranjas(await repo.delDia(tx, c.id, d.fecha, ahora));
@@ -200,13 +199,22 @@ export async function consultarParaCancelar(deps: Deps, telefono: string, codigo
 }
 
 export async function cancelarPorCliente(deps: Deps, telefono: string, codigo: string): Promise<{ aTiempo: boolean }> {
+  const previa = await repo.buscarPorCodigo(deps.db, telefono, codigo);
+  if (!previa) throw new ErrorRegla('datos_invalidos', 'No encontramos una reserva con ese teléfono y código.');
+  return cancelarReservaDeCliente(deps, previa.id);
+}
+
+/**
+ * Cancela una reserva en nombre del cliente. Quien llama debe haber verificado su identidad
+ * (teléfono + código de la reserva o de su serie de hora fija). RF-10, RF-14, D35.
+ */
+export async function cancelarReservaDeCliente(deps: Deps, id: string): Promise<{ aTiempo: boolean }> {
   const ahora = deps.ahora();
   return deps.db.transaction(async (tx) => {
-    const previa = await repo.buscarPorCodigo(tx, telefono, codigo);
-    if (!previa) throw new ErrorRegla('datos_invalidos', 'No encontramos una reserva con ese teléfono y código.');
+    const previa = await obtenerOFallar(tx, id);
     await repo.bloquearCancha(tx, previa.canchaId);
     await repo.consolidarPlazos(tx, ahora, previa.canchaId);
-    const r = await obtenerOFallar(tx, previa.id);
+    const r = await obtenerOFallar(tx, id);
     const res = reglaCancelarCliente(r, ahora);
     const texto = res.aTiempo ? 'Cancelada por el cliente a tiempo' : 'Cancelada por el cliente fuera de término';
     asegurar(await repo.cambiarEstado(tx, r, { estado: res.estado, aviso: res.aviso, venceEn: null }, ahora, texto));
@@ -218,7 +226,7 @@ export async function cancelarPorCliente(deps: Deps, telefono: string, codigo: s
 export async function resumenPanel(deps: Deps, desde: Fecha, hasta: Fecha) {
   const ahora = deps.ahora();
   await repo.consolidarPlazos(deps.db, ahora);
-  const c = await cancha(deps.db);
+  const c = await canchaActual(deps.db);
   const [pendientes, proximas, avisos] = await Promise.all([
     repo.porEstado(deps.db, c.id, ['pendiente']),
     repo.porEstado(deps.db, c.id, ['confirmada'], desde, hasta),

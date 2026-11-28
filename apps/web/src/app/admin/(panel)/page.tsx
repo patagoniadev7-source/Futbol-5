@@ -1,4 +1,5 @@
 import { aHoraAR, fechaLarga, hhmm, montoAPagar, sumarDias, type Reserva } from '@futbol5/dominio';
+import Link from 'next/link';
 import { deps } from '@/infra/contexto';
 import { AccionesReserva } from '@/modulos/reservas/componentes/AccionesReserva';
 import { resumenPanel } from '@/modulos/reservas/servicio';
@@ -62,8 +63,16 @@ export default async function Panel() {
                     </span>
                   )}
                 </div>
+                {r.serieId && <span className="etiqueta-estado">Hora fija · seña semanal</span>}
                 <Contacto r={r} cancha={cancha.nombre} mensaje="pago" />
-                <AccionesReserva id={r.id} operaciones={['confirmar', 'rechazar']} />
+                <div className="fila entre">
+                  <AccionesReserva id={r.id} operaciones={['confirmar', 'rechazar']} />
+                  {r.telefono && (
+                    <Link className="suave" href={`/admin/bloqueos?telefono=${r.telefono}`}>
+                      Bloquear teléfono
+                    </Link>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
